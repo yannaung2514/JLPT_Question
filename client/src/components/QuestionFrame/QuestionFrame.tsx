@@ -180,6 +180,7 @@ function QuestionFrame({ questions, audioUrls, onReset }: QuestionFrameProps) {
   const [showNoteEditor, setShowNoteEditor] = useState(false);
   const [questionNotes, setQuestionNotes] = useState<Record<number, QuestionNote[]>>({});
   const [savingNote, setSavingNote] = useState(false);
+  const [aiTranslating, setAiTranslating] = useState(false);
 
   const sections: N2Section[] = ['vocabulary', 'grammar', 'reading', 'listening'];
   
@@ -607,6 +608,52 @@ function QuestionFrame({ questions, audioUrls, onReset }: QuestionFrameProps) {
       setNoteError(error instanceof Error ? error.message : 'Failed to save note.');
     } finally {
       setSavingNote(false);
+    }
+  };
+
+  const handleAiTranslate = async () => {
+    if (!noteSelection) return;
+    const question = questions[noteSelection.questionIndex];
+    if (!question?.id || !question.type || question.sub_id === undefined || question.number === undefined) {
+      setNoteError('This question cannot be processed because its database identifier is missing.');
+      return;
+    }
+
+    setAiTranslating(true);
+    setNoteError('');
+    try {
+      const API_BASE_URL = 'https://jlptquestion-production.up.railway.app';
+      const response = await fetch(API_BASE_URL + '/api/questions/notes/ai-translate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: question.id,
+          type: question.type,
+          sub_id: question.sub_id,
+          number: question.number,
+          field: noteSelection.field,
+          start: noteSelection.start,
+          end: noteSelection.end,
+          selectedText: noteSelection.selectedText,
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.details || data.error || `Request failed (${response.status})`);
+      }
+
+      setQuestionNotes((previous) => ({
+        ...previous,
+        [noteSelection.questionIndex]: data.notes,
+      }));
+      setNoteSelection(null);
+      setShowNoteEditor(false);
+      setNoteText('');
+      setMyanmarTranslation('');
+    } catch (error) {
+      setNoteError(error instanceof Error ? error.message : 'AI translation failed.');
+    } finally {
+      setAiTranslating(false);
     }
   };
 
@@ -2128,6 +2175,9 @@ function QuestionFrame({ questions, audioUrls, onReset }: QuestionFrameProps) {
           }}
         >
           <button type="button" onClick={() => setShowNoteEditor(true)}>Add note</button>
+          <button type="button" onClick={handleAiTranslate} disabled={aiTranslating} className="n2-note-ai-translate">
+            {aiTranslating ? 'Translating…' : 'AI Translate'}
+          </button>
         </div>
       )}
       {noteSelection && showNoteEditor && (

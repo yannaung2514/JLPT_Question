@@ -1408,6 +1408,49 @@
   cursor: not-allowed;
 }
 
+/* ===== Note Context Menu - AI Translate Button ===== */
+.n2-note-context-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  min-width: 140px;
+}
+
+.n2-note-context-menu button {
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid #c8c8c8;
+  border-radius: 5px;
+  background: #fff;
+  cursor: pointer;
+  font-size: 13px;
+  text-align: left;
+  transition: all 0.2s;
+}
+
+.n2-note-context-menu button:hover {
+  background: #f0f0ff;
+  border-color: #1a237e;
+}
+
+.n2-note-context-menu button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.n2-note-ai-translate {
+  border-color: #2e7d32;
+  background: #2e7d32;
+  color: #fff;
+  margin-top: 4px;
+}
+
+.n2-note-ai-translate:hover:not(:disabled) {
+  background: #1b5e20;
+  border-color: #1b5e20;
+}
+
 .n2-target-word u {
   text-decoration: underline;
   text-decoration-thickness: 1.5px;

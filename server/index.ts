@@ -337,6 +337,149 @@ app.post('/api/questions/notes', async (req, res) => {
   }
 });
 
+// AI Translate: translate selected Japanese text to hiragana + Myanmar using Groq, then auto-save as a note
+app.post('/api/questions/notes/ai-translate', async (req, res) => {
+  try {
+    const { id, type, sub_id, number, field, start, end, selectedText } = req.body ?? {};
+
+    if (
+      typeof id !== 'string' || !id.trim() ||
+      typeof type !== 'string' || !type.trim() ||
+      !Number.isInteger(sub_id) || !Number.isInteger(number) ||
+      typeof field !== 'string' || !selectedText || typeof selectedText !== 'string' || !selectedText.trim() ||
+      !Number.isInteger(start) || start < 0 ||
+      !Number.isInteger(end) || end <= start
+    ) {
+      res.status(400).json({ error: 'Invalid AI translate request.' });
+      return;
+    }
+
+    let groqClient;
+    try {
+      groqClient = getGroqClient();
+    } catch (groqErr) {
+      res.status(500).json({ error: groqErr instanceof Error ? groqErr.message : 'Groq not configured.' });
+      return;
+    }
+
+    const completion = await groqClient.chat.completions.create({
+      model: 'llama-3.1-8b-instant',
+      temperature: 0.3,
+      response_format: { type: 'json_object' },
+      messages: [
+        {
+          role: 'system',
+          content: 'You are a Japanese language tutor. Translate the given Japanese text into hiragana reading and Myanmar (Burmese) translation. Return ONLY a JSON object with fields: "hiragana" (hiragana reading of the text) and "myanmar" (Myanmar translation). No extra text.',
+        },
+        {
+          role: 'user',
+          content: `Text: "${selectedText}"`,
+        },
+      ],
+    });
+
+    const content = completion.choices[0]?.message?.content || '{}';
+    let parsed: { hiragana?: string; myanmar?: string };
+    try {
+      parsed = JSON.parse(content);
+    } catch {
+      parsed = {};
+    }
+
+    const hiragana = typeof parsed.hiragana === 'string' ? parsed.hiragana.trim() : '';
+    const myanmar = typeof parsed.myanmar === 'string' ? parsed.myanmar.trim() : '';
+
+    if (!hiragana || !myanmar) {
+      res.status(500).json({ error: 'Groq did not return valid translation.' });
+      return;
+    }
+
+    // Reuse the same Supabase save logic as the notes endpoint
+    const { url: supabaseUrl, key: supabaseKey } = getSupabaseConfig();
+    const rowQuery = new URLSearchParams({
+      select: 'question',
+      id: `eq.${id}`,
+      type: `eq.${type}`,
+      sub_id: `eq.${sub_id}`,
+      number: `eq.${number}`,
+    });
+    const headers = {
+      apikey: supabaseKey,
+      Authorization: `Bearer ${supabaseKey}`,
+      'Content-Type': 'application/json',
+    };
+    const rowResponse = await fetch(`${supabaseUrl}/rest/v1/JLPTQuestions?${rowQuery}`, { headers });
+    if (!rowResponse.ok) {
+      throw new Error(`Failed to load question for note: HTTP ${rowResponse.status} ${await rowResponse.text()}`);
+    }
+
+    const rows = await rowResponse.json();
+    if (!Array.isArray(rows) || rows.length === 0) {
+      res.status(404).json({ error: 'Question not found.' });
+      return;
+    }
+
+    const originalQuestion = rows[0].question;
+    const questionData: Record<string, unknown> =
+      originalQuestion && typeof originalQuestion === 'object' && !Array.isArray(originalQuestion)
+        ? { ...originalQuestion }
+        : { text: typeof originalQuestion === 'string' ? originalQuestion : '' };
+    const notes = Array.isArray(questionData.notes) ? [...questionData.notes] : [];
+    const notesWithoutMatchingRange = notes.filter((existing: any) =>
+      existing?.field !== field || existing.start !== start || existing.end !== end
+    );
+    const overlapsExistingNote = notesWithoutMatchingRange.some((existing: any) =>
+      existing?.field === field &&
+      Number.isInteger(existing.start) &&
+      Number.isInteger(existing.end) &&
+      start < existing.end &&
+      end > existing.start
+    );
+    if (overlapsExistingNote) {
+      res.status(409).json({ error: 'This text already has a note.' });
+      return;
+    }
+
+    notesWithoutMatchingRange.push({
+      field,
+      start,
+      end,
+      selectedText,
+      note: hiragana,
+      myanmarTranslation: myanmar,
+      ruby: `<ruby>${selectedText}<rt>${hiragana}</rt></ruby>`,
+    });
+    questionData.notes = notesWithoutMatchingRange;
+
+    const updateQuery = new URLSearchParams({
+      id: `eq.${id}`,
+      type: `eq.${type}`,
+      sub_id: `eq.${sub_id}`,
+      number: `eq.${number}`,
+    });
+    const updateResponse = await fetch(`${supabaseUrl}/rest/v1/JLPTQuestions?${updateQuery}`, {
+      method: 'PATCH',
+      headers: { ...headers, Prefer: 'return=representation' },
+      body: JSON.stringify({ question: questionData }),
+    });
+    if (!updateResponse.ok) {
+      throw new Error(`Failed to save AI note: HTTP ${updateResponse.status} ${await updateResponse.text()}`);
+    }
+
+    const updatedRows = await updateResponse.json();
+    if (!Array.isArray(updatedRows) || updatedRows.length === 0) {
+      res.status(404).json({ error: 'Question not found.' });
+      return;
+    }
+
+    res.json({ notes: notesWithoutMatchingRange, hiragana, myanmar });
+  } catch (err) {
+    console.error('Error saving AI translate note:', err);
+    const message = err instanceof Error ? err.message : 'Unknown error';
+    res.status(500).json({ error: 'Failed to save AI note.', details: message });
+  }
+});
+
 // Save Question to Supabase
 app.post('/api/questions', async (req, res) => {
   try {
