@@ -363,7 +363,7 @@ app.post('/api/questions/notes/ai-translate', async (req, res) => {
     }
 
     const completion = await groqClient.chat.completions.create({
-      model: 'llama-3.1-8b-instant',
+      model: 'openai/gpt-oss-120b',
       temperature: 0.3,
       response_format: { type: 'json_object' },
       messages: [
