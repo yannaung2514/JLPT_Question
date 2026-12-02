@@ -657,6 +657,47 @@ function QuestionFrame({ questions, audioUrls, onReset }: QuestionFrameProps) {
     }
   };
 
+  const handleClearNote = async () => {
+    if (!noteSelection) return;
+    const question = questions[noteSelection.questionIndex];
+    if (!question?.id || !question.type || question.sub_id === undefined || question.number === undefined) {
+      setNoteError('This question cannot be processed because its database identifier is missing.');
+      return;
+    }
+
+    setNoteError('');
+    try {
+      const API_BASE_URL = 'https://jlptquestion-production.up.railway.app';
+      const params = new URLSearchParams({
+        id: question.id,
+        type: question.type,
+        sub_id: String(question.sub_id),
+        number: String(question.number),
+        field: noteSelection.field,
+        start: String(noteSelection.start),
+        end: String(noteSelection.end),
+      });
+      const response = await fetch(API_BASE_URL + '/api/questions/notes?' + params.toString(), {
+        method: 'DELETE',
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.details || data.error || `Request failed (${response.status})`);
+      }
+
+      setQuestionNotes((previous) => ({
+        ...previous,
+        [noteSelection.questionIndex]: data.notes,
+      }));
+      setNoteSelection(null);
+      setShowNoteEditor(false);
+      setNoteText('');
+      setMyanmarTranslation('');
+    } catch (error) {
+      setNoteError(error instanceof Error ? error.message : 'Failed to clear note.');
+    }
+  };
+
   // Extract target word from question text (for sub_id=6)
   const extractTargetWord = (questionText: string): string => {
     if (!questionText) return '';
@@ -2177,6 +2218,9 @@ function QuestionFrame({ questions, audioUrls, onReset }: QuestionFrameProps) {
           <button type="button" onClick={() => setShowNoteEditor(true)}>Add note</button>
           <button type="button" onClick={handleAiTranslate} disabled={aiTranslating} className="n2-note-ai-translate">
             {aiTranslating ? 'Translating…' : 'AI Translate'}
+          </button>
+          <button type="button" onClick={handleClearNote} className="n2-note-clear">
+            Clear
           </button>
         </div>
       )}

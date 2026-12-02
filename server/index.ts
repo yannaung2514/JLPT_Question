@@ -480,6 +480,95 @@ app.post('/api/questions/notes/ai-translate', async (req, res) => {
   }
 });
 
+// Clear/Delete a selected note from the database
+app.delete('/api/questions/notes', async (req, res) => {
+  try {
+    const { id, type, sub_id, number, field, start, end } = req.query ?? {};
+
+    if (
+      typeof id !== 'string' || !id.trim() ||
+      typeof type !== 'string' || !type.trim() ||
+      !Number.isInteger(Number(sub_id)) || !Number.isInteger(Number(number)) ||
+      typeof field !== 'string' || ![
+        'questionText', 'passage', 'passageA', 'passageB', 'warning', 'question', 'info', 'markdown',
+        'option1', 'option2', 'option3', 'option4',
+      ].includes(field) ||
+      !Number.isInteger(Number(start)) || Number(start) < 0 ||
+      !Number.isInteger(Number(end)) || Number(end) <= Number(start)
+    ) {
+      res.status(400).json({ error: 'Invalid clear note request.' });
+      return;
+    }
+
+    const subIdNum = Number(sub_id);
+    const numberNum = Number(number);
+    const startNum = Number(start);
+    const endNum = Number(end);
+
+    const { url: supabaseUrl, key: supabaseKey } = getSupabaseConfig();
+    const rowQuery = new URLSearchParams({
+      select: 'question',
+      id: `eq.${id}`,
+      type: `eq.${type}`,
+      sub_id: `eq.${subIdNum}`,
+      number: `eq.${numberNum}`,
+    });
+    const headers = {
+      apikey: supabaseKey,
+      Authorization: `Bearer ${supabaseKey}`,
+      'Content-Type': 'application/json',
+    };
+    const rowResponse = await fetch(`${supabaseUrl}/rest/v1/JLPTQuestions?${rowQuery}`, { headers });
+    if (!rowResponse.ok) {
+      throw new Error(`Failed to load question for clearing note: HTTP ${rowResponse.status} ${await rowResponse.text()}`);
+    }
+
+    const rows = await rowResponse.json();
+    if (!Array.isArray(rows) || rows.length === 0) {
+      res.status(404).json({ error: 'Question not found.' });
+      return;
+    }
+
+    const originalQuestion = rows[0].question;
+    const questionData: Record<string, unknown> =
+      originalQuestion && typeof originalQuestion === 'object' && !Array.isArray(originalQuestion)
+        ? { ...originalQuestion }
+        : { text: typeof originalQuestion === 'string' ? originalQuestion : '' };
+    const notes = Array.isArray(questionData.notes) ? [...questionData.notes] : [];
+    const notesWithoutMatchingRange = notes.filter((existing: any) =>
+      existing?.field !== field || existing.start !== startNum || existing.end !== endNum
+    );
+    questionData.notes = notesWithoutMatchingRange;
+
+    const updateQuery = new URLSearchParams({
+      id: `eq.${id}`,
+      type: `eq.${type}`,
+      sub_id: `eq.${subIdNum}`,
+      number: `eq.${numberNum}`,
+    });
+    const updateResponse = await fetch(`${supabaseUrl}/rest/v1/JLPTQuestions?${updateQuery}`, {
+      method: 'PATCH',
+      headers: { ...headers, Prefer: 'return=representation' },
+      body: JSON.stringify({ question: questionData }),
+    });
+    if (!updateResponse.ok) {
+      throw new Error(`Failed to clear note: HTTP ${updateResponse.status} ${await updateResponse.text()}`);
+    }
+
+    const updatedRows = await updateResponse.json();
+    if (!Array.isArray(updatedRows) || updatedRows.length === 0) {
+      res.status(404).json({ error: 'Question not found.' });
+      return;
+    }
+
+    res.json({ notes: notesWithoutMatchingRange });
+  } catch (err) {
+    console.error('Error clearing question note:', err);
+    const message = err instanceof Error ? err.message : 'Unknown error';
+    res.status(500).json({ error: 'Failed to clear note.', details: message });
+  }
+});
+
 // Save Question to Supabase
 app.post('/api/questions', async (req, res) => {
   try {

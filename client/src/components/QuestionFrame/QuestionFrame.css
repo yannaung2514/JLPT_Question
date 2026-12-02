@@ -1451,6 +1451,18 @@
   border-color: #1b5e20;
 }
 
+.n2-note-clear {
+  border-color: #c62828;
+  background: #c62828;
+  color: #fff;
+  margin-top: 4px;
+}
+
+.n2-note-clear:hover {
+  background: #8e0000;
+  border-color: #8e0000;
+}
+
 .n2-target-word u {
   text-decoration: underline;
   text-decoration-thickness: 1.5px;
