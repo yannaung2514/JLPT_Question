@@ -53,7 +53,7 @@ function App() {
       {/* Header */}
       <div className="header">
         <div className="header-content">
-          <h1 className="header-title">JLPT N2 Question Generator</h1>
+          <h1 className="header-title">JLPT Questions</h1>
         </div>
       </div>
 

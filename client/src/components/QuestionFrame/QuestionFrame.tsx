@@ -160,7 +160,7 @@ function QuestionFrame({ questions, audioUrls, onReset }: QuestionFrameProps) {
   const [timeRemaining, setTimeRemaining] = useState(0);
   const [timerActive, setTimerActive] = useState(false);
   const [quizStarted, setQuizStarted] = useState(false);
-  const [selectedSection, setSelectedSection] = useState<N2Section | 'all'>('all');
+  const [selectedSection, setSelectedSection] = useState<N2Section>('vocabulary');
   const [selectedExam, setSelectedExam] = useState<string>('');
   const [openScriptId, setOpenScriptId] = useState<number | null>(null);
   const [revealedAnswers, setRevealedAnswers] = useState<Set<number>>(new Set());
@@ -899,7 +899,7 @@ function QuestionFrame({ questions, audioUrls, onReset }: QuestionFrameProps) {
           </div>
         </div>
         {/* Exam Selection Dropdown */}
-        <div style={{ padding: '12px 24px', background: 'rgba(255,255,255,0.1)', display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <div style={{ padding: '12px 24px', background: 'rgba(255,255,255,0.1)', display: 'flex', alignItems: 'center', gap: '12px', marginTop:"20px" }}>
           <label style={{ color: 'white', fontSize: '14px', fontWeight: '600' }}>試験回:</label>
           <select
             value={selectedExam}
@@ -943,15 +943,6 @@ function QuestionFrame({ questions, audioUrls, onReset }: QuestionFrameProps) {
         <span className="n2-progress-text">{answeredCount} / {totalQuestions} 回答済み</span>
       </div>
 
-      {/* Show All Sections */}
-      <div className="n2-view-toggle">
-        <button
-          className={`view-toggle-btn ${selectedSection === 'all' ? 'active' : ''}`}
-          onClick={() => setSelectedSection('all')}
-        >
-          全問題表示
-        </button>
-      </div>
 
       {/* Start Quiz Button */}
       {!quizStarted && !submitted && (
@@ -977,7 +968,7 @@ function QuestionFrame({ questions, audioUrls, onReset }: QuestionFrameProps) {
         <div className="n2-all-questions-view">
 
           {questionsBySection
-            .filter(({ section }) => selectedSection === 'all' || selectedSection === section)
+            .filter(({ section }) => selectedSection === section)
             .map(({ section, label, questions: sectionQuestions }) => {
             return (
               <div key={section} className="n2-section-block">

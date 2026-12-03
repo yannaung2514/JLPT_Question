@@ -819,38 +819,6 @@
   background: #e8eaf6;
 }
 
-/* ===== View Mode Toggle ===== */
-.n2-view-toggle {
-  display: flex;
-  gap: 8px;
-  padding: 16px 24px;
-  background: var(--n2-card);
-  border-bottom: 1px solid var(--n2-border);
-}
-
-.view-toggle-btn {
-  padding: 8px 20px;
-  border: 2px solid var(--n2-border);
-  border-radius: 8px;
-  background: var(--n2-card);
-  color: var(--n2-text);
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.view-toggle-btn:hover {
-  border-color: var(--n2-primary-light);
-  background: #f0f0ff;
-}
-
-.view-toggle-btn.active {
-  background: var(--n2-primary);
-  color: white;
-  border-color: var(--n2-primary);
-}
-
 /* ===== All Questions View ===== */
 .n2-all-questions-view {
   padding: 20px;
