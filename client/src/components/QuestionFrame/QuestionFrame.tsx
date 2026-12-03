@@ -155,14 +155,11 @@ interface QuestionFrameProps {
 }
 
 function QuestionFrame({ questions, audioUrls, onReset }: QuestionFrameProps) {
-  const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState<{ [key: number]: number }>({});
   const [submitted, setSubmitted] = useState(false);
   const [timeRemaining, setTimeRemaining] = useState(0);
   const [timerActive, setTimerActive] = useState(false);
-  const [showNav, setShowNav] = useState(false);
   const [quizStarted, setQuizStarted] = useState(false);
-  const [viewMode, setViewMode] = useState<'single' | 'all'>('all');
   const [selectedSection, setSelectedSection] = useState<N2Section | 'all'>('all');
   const [selectedExam, setSelectedExam] = useState<string>('');
   const [openScriptId, setOpenScriptId] = useState<number | null>(null);
@@ -311,10 +308,8 @@ function QuestionFrame({ questions, audioUrls, onReset }: QuestionFrameProps) {
     }),
   }));
 
-  const currentQuestion = questions[currentIndex];
   const totalQuestions = questions.length;
   const answeredCount = Object.keys(answers).length;
-  const allAnswered = answeredCount === totalQuestions;
 
   useEffect(() => {
     if (!timerActive || timeRemaining <= 0) return;
@@ -362,31 +357,7 @@ function QuestionFrame({ questions, audioUrls, onReset }: QuestionFrameProps) {
     setQuizStarted(true);
   };
 
-  const handleOptionSelect = (optionIndex: number) => {
-    if (submitted) return;
-    setAnswers((prev) => ({ ...prev, [currentIndex]: optionIndex }));
-  };
-
-  const handlePrev = () => {
-    if (currentIndex > 0) setCurrentIndex((prev) => prev - 1);
-  };
-
-  const handleNext = () => {
-    if (currentIndex < totalQuestions - 1) setCurrentIndex((prev) => prev + 1);
-  };
-
-  const handleJumpTo = (index: number) => {
-    setCurrentIndex(index);
-    setShowNav(false);
-  };
-
-  const handleSubmit = () => {
-    setSubmitted(true);
-    setTimerActive(false);
-  };
-
   const handleRetry = () => {
-    setCurrentIndex(0);
     setAnswers({});
     setSubmitted(false);
     setTimeRemaining(0);
@@ -794,7 +765,6 @@ function QuestionFrame({ questions, audioUrls, onReset }: QuestionFrameProps) {
     return selectedOptionText === q.correctAnswer;
   };
 
-  const getOptionLabel = (index: number) => String(index + 1);
   const getCorrectAnswerNumber = (question: N2Question): number | null => {
     const optionIndex = question.options.findIndex((option) => option === question.correctAnswer);
     if (optionIndex >= 0) return optionIndex + 1;
@@ -805,15 +775,6 @@ function QuestionFrame({ questions, audioUrls, onReset }: QuestionFrameProps) {
       : null;
   };
   const correctCount = submitted ? questions.filter((_, i) => isCorrect(i)).length : 0;
-
-  const getDifficultyBadge = (difficulty: string) => {
-    const labels: Record<string, string> = { easy: '易', medium: '中', hard: '難' };
-    return labels[difficulty] || difficulty;
-  };
-
-  const getDifficultyClass = (difficulty: string) => `difficulty-${difficulty}`;
-  const currentSection = currentQuestion?.section || 'vocabulary';
-  const currentSectionLabel = SECTION_LABELS[currentSection];
 
   // Listening (聴解) section headers based on sub_id
   const LISTENING_SECTION_HEADERS: Record<number, { title: string; header: string }> = {
@@ -951,16 +912,12 @@ function QuestionFrame({ questions, audioUrls, onReset }: QuestionFrameProps) {
         </div>
         <div className="n2-section-tabs">
           {questionsBySection.map(({ section, label, questions: sectionQuestions }) => {
-            const isActive = currentSection === section;
+            const isActive = selectedSection === section;
             return (
               <button
                 key={section}
                 className={`n2-section-tab ${isActive ? 'active' : ''}`}
-                onClick={() => {
-                  const firstQ = questions.findIndex((q) => q.section === section);
-                  if (firstQ >= 0) setCurrentIndex(firstQ);
-                  setSelectedSection(section);
-                }}
+                onClick={() => setSelectedSection(section)}
               >
                 <span className="section-tab-label">{label}</span>
                 <span className="section-tab-count">{sectionQuestions.length}問</span>
@@ -976,19 +933,13 @@ function QuestionFrame({ questions, audioUrls, onReset }: QuestionFrameProps) {
         <span className="n2-progress-text">{answeredCount} / {totalQuestions} 回答済み</span>
       </div>
 
-      {/* View Mode Toggle */}
+      {/* Show All Sections */}
       <div className="n2-view-toggle">
         <button
-          className={`view-toggle-btn ${viewMode === 'all' ? 'active' : ''}`}
-          onClick={() => setViewMode('all')}
+          className={`view-toggle-btn ${selectedSection === 'all' ? 'active' : ''}`}
+          onClick={() => setSelectedSection('all')}
         >
           全問題表示
-        </button>
-        <button
-          className={`view-toggle-btn ${viewMode === 'single' ? 'active' : ''}`}
-          onClick={() => setViewMode('single')}
-        >
-          1問ずつ表示
         </button>
       </div>
 
@@ -1012,135 +963,7 @@ function QuestionFrame({ questions, audioUrls, onReset }: QuestionFrameProps) {
         </div>
       )}
 
-      {/* Main Question Area - Single View */}
-      {viewMode === 'single' && currentQuestion && (
-        <div className="n2-question-area">
-          <div className="n2-nav-header">
-            <button className="n2-nav-toggle" onClick={() => setShowNav(!showNav)}>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <line x1="3" y1="12" x2="21" y2="12" />
-                <line x1="3" y1="6" x2="21" y2="6" />
-                <line x1="3" y1="18" x2="21" y2="18" />
-              </svg>
-              問題一覧
-            </button>
-            <span className="n2-question-counter">第 {currentIndex + 1} 問 / 全 {totalQuestions} 問</span>
-            <span className={`n2-difficulty-badge ${getDifficultyClass(currentQuestion.difficulty)}`}>
-              {getDifficultyBadge(currentQuestion.difficulty)}
-            </span>
-          </div>
-
-          {/* Question Navigation Panel */}
-          {showNav && (
-            <div className="n2-nav-panel">
-              <div className="n2-nav-grid">
-                {questions.map((_, idx) => {
-                  const isAnswered = answers[idx] !== undefined;
-                  const isCurrent = idx === currentIndex;
-                  const isCorrectAnswer = submitted && isCorrect(idx);
-                  const isWrongAnswer = submitted && !isCorrect(idx) && answers[idx] !== undefined;
-                  let navClass = 'n2-nav-item';
-                  if (isCurrent) navClass += ' current';
-                  if (isAnswered) navClass += ' answered';
-                  if (isCorrectAnswer) navClass += ' correct';
-                  if (isWrongAnswer) navClass += ' wrong';
-                  return (
-                    <button key={idx} className={navClass} onClick={() => handleJumpTo(idx)}>
-                      {idx + 1}
-                    </button>
-                  );
-                })}
-              </div>
-              <div className="n2-nav-legend">
-                <span className="legend-item"><span className="legend-dot current"></span>現在</span>
-                <span className="legend-item"><span className="legend-dot answered"></span>回答済み</span>
-                <span className="legend-item"><span className="legend-dot correct"></span>正解</span>
-                <span className="legend-item"><span className="legend-dot wrong"></span>不正解</span>
-              </div>
-            </div>
-          )}
-
-          {/* Question Card */}
-          <div className="n2-question-card">
-            <div className="n2-question-header">
-              <span className="n2-question-section-badge">{currentSectionLabel}</span>
-              <span className="n2-question-number">問題 {currentQuestion.number ?? currentIndex + 1}</span>
-            </div>
-            <div
-              className="n2-question-text"
-              data-note-index={currentIndex}
-              data-note-field="questionText"
-              dangerouslySetInnerHTML={{ __html: renderWithNotes(currentQuestion.questionText, currentQuestion, currentIndex, 'questionText') }}
-            />
-            <div className="n2-options">
-              {currentQuestion.options.map((opt, optIdx) => {
-                const isSelected = answers[currentIndex] === optIdx;
-                const isCorrectOption = submitted && opt === currentQuestion.correctAnswer;
-                const isWrongSelected = submitted && isSelected && opt !== currentQuestion.correctAnswer;
-                let optionClass = 'n2-option';
-                if (isSelected && !submitted) optionClass += ' selected';
-                if (isCorrectOption) optionClass += ' correct';
-                if (isWrongSelected) optionClass += ' wrong';
-                const optionId = `question-${currentIndex}-option-${optIdx}`;
-                return (
-                  <label key={optIdx} className={optionClass} htmlFor={optionId}>
-                    <input 
-                      type="radio" 
-                      id={optionId}
-                      name={`question-${currentIndex}`} 
-                      checked={isSelected}
-                      onChange={() => handleOptionSelect(optIdx)} 
-                      disabled={submitted} 
-                      className="n2-radio-input"
-                    />
-                    <span className="n2-radio-custom"></span>
-                    <span className="n2-option-label">{getOptionLabel(optIdx)}</span>
-                    <span
-                      className="n2-option-text"
-                      data-note-index={currentIndex}
-                      data-note-field={`option${optIdx + 1}`}
-                      dangerouslySetInnerHTML={{ __html: renderWithNotes(opt, currentQuestion, currentIndex, `option${optIdx + 1}`) }}
-                    />
-                  </label>
-                );
-              })}
-            </div>
-
-            {/* Result & Explanation */}
-            {submitted && (
-              <div className={`n2-result ${isCorrect(currentIndex) ? 'correct-result' : 'incorrect-result'}`}>
-                <div className="n2-result-header">
-                  <span className="n2-result-icon">{isCorrect(currentIndex) ? '✅' : '❌'}</span>
-                  <span className="n2-result-text">{isCorrect(currentIndex) ? '正解！' : '不正解'}</span>
-                </div>
-                <p className="n2-correct-answer"><strong>正解:</strong> {getCorrectAnswerNumber(currentQuestion) ?? '—'}</p>
-                <div className="n2-explanation">
-                  <strong>解説:</strong>
-                  <p>{currentQuestion.explanation}</p>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Navigation Buttons */}
-          <div className="n2-navigation">
-            <button className="n2-nav-btn prev" onClick={handlePrev} disabled={currentIndex === 0}>
-              ← 前の問題
-            </button>
-            {!submitted && (
-              <button className="n2-nav-btn submit" onClick={handleSubmit} disabled={!allAnswered}>
-                採点する ({answeredCount}/{totalQuestions})
-              </button>
-            )}
-            <button className="n2-nav-btn next" onClick={handleNext} disabled={currentIndex === totalQuestions - 1}>
-              次の問題 →
-            </button>
-          </div>
-        </div>
-      )}
-
       {/* All Questions View */}
-      {viewMode === 'all' && (
         <div className="n2-all-questions-view">
 
           {questionsBySection
@@ -2126,7 +1949,6 @@ function QuestionFrame({ questions, audioUrls, onReset }: QuestionFrameProps) {
             );
           })}
         </div>
-      )}
 
       {/* Score Summary */}
       {submitted && (
