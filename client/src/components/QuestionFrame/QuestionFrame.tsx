@@ -183,6 +183,8 @@ function QuestionFrame({ questions, audioUrls, onReset }: QuestionFrameProps) {
   
   // Extract unique exam IDs from questions
   const uniqueExamIds = Array.from(new Set(questions.map(q => q.id).filter(Boolean))) as string[];
+  const activeExamId = selectedExam || uniqueExamIds[0];
+  const isInActiveExam = (question: N2Question) => !activeExamId || question.id === activeExamId;
   
   // Default to first exam when '全部' is removed
   useEffect(() => {
@@ -303,13 +305,19 @@ function QuestionFrame({ questions, audioUrls, onReset }: QuestionFrameProps) {
     label: SECTION_LABELS[section],
     questions: questions.filter((q) => {
       const matchesSection = q.section === section;
-      const matchesExam = !selectedExam || q.id === selectedExam;
-      return matchesSection && matchesExam;
+      return matchesSection && isInActiveExam(q);
     }),
   }));
 
-  const totalQuestions = questions.length;
-  const answeredCount = Object.keys(answers).length;
+  const totalQuestions = questionsBySection.reduce(
+    (total, { questions: sectionQuestions }) => total + sectionQuestions.length,
+    0
+  );
+  const answeredCount = questions.reduce(
+    (count, question, index) =>
+      isInActiveExam(question) && answers[index] !== undefined ? count + 1 : count,
+    0
+  );
 
   useEffect(() => {
     if (!timerActive || timeRemaining <= 0) return;
@@ -774,7 +782,9 @@ function QuestionFrame({ questions, audioUrls, onReset }: QuestionFrameProps) {
       ? answerNumber
       : null;
   };
-  const correctCount = submitted ? questions.filter((_, i) => isCorrect(i)).length : 0;
+  const correctCount = submitted
+    ? questions.filter((question, i) => isInActiveExam(question) && isCorrect(i)).length
+    : 0;
 
   // Listening (聴解) section headers based on sub_id
   const LISTENING_SECTION_HEADERS: Record<number, { title: string; header: string }> = {
